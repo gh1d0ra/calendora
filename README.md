@@ -67,7 +67,7 @@ More: [architecture](docs/architecture.md), [design decisions](docs/decisions/),
 Calendora is a Cloudflare Worker (`src/worker.js`). It serves the app files and a small JSON API backed by a Cloudflare D1 database.
 
 - **Family board (shared):** members, events, chores and stars, rewards, lists, meals and settings are stored in D1 as one JSON document. Every signed-in device stays in sync. Changes are saved within about half a second, and open screens are told about them right away over a live connection. They also check every minute (every 15 seconds without a live connection).
-- **Sign-in:** a single family passcode. D1 stores only a salted PBKDF2 hash of it. Each device stays signed in for a year through an HttpOnly cookie, and Settings can sign out every other device.
+- **Sign-in:** family members sign in with Google, and wall tablets use a family passcode, which D1 stores only as a salted PBKDF2 hash. Each device stays signed in for a year through an HttpOnly cookie, and Settings can sign out every other device.
 - **Kept on each device:** Google Calendar sign-in, photos (IndexedDB), and which members are shown or hidden.
 - **Offline:** the app keeps working from its local copy and syncs when it's back online.
 
@@ -82,6 +82,24 @@ It's plain HTML, CSS and JavaScript with no build step.
 - deploy to Cloudflare: Workers Builds redeploys on every push to `main`. The settings are in `wrangler.toml`, and the D1 tables are created automatically on first use.
 
 Keyboard shortcuts: `←` and `→` move through dates, `t` jumps to today, `d`, `w`, `m` and `s` switch calendar views, and `n` adds a new item.
+
+## Deployment
+
+The live app is at **<https://calendora.igorrash.workers.dev>**.
+
+- **Continuous deployment:** Cloudflare Workers Builds is connected to this repository and runs `wrangler deploy` on every push to `main`. GitHub Actions (`.github/workflows/ci.yml`) tests every push and pull request: unit and Worker tests, the Python feed Worker, a dry-run bundle that checks no dev files are served, and Terraform `fmt` and `validate`.
+- **Deploy order:** the Python feed Worker (`services/ics-py`) has no public URL and the main Worker binds to it, so deploy it first: `cd services/ics-py && npx wrangler deploy`. Then deploy the main Worker with `npx wrangler deploy`.
+- **Infrastructure as code:** Terraform (`infra/main.tf`) owns the stateful resources: the D1 database and the job queues with their dead-letter queue. Wrangler owns the code, the bindings and the Durable Object migrations. D1 tables are created by the Worker on first use, so there is no separate migration step.
+- **Configuration:** `wrangler.toml` holds the bindings (D1, Durable Objects, Queues, Workers AI, Analytics Engine, the Python service) and the public Google client ID. Private values are Worker secrets, set once with `npx wrangler secret put <NAME>`. `keep_vars = true` keeps them on every deploy.
+
+| Secret | Needed | Used for |
+| --- | --- | --- |
+| `OWNER_EMAILS` | Recommended | Google accounts that own the first family (kept out of the repo) |
+| `DATA_KEY` | Recommended | AES-GCM key for per-family secrets. Without it, a key is generated and kept in D1 |
+| `ANYLIST_EMAIL`, `ANYLIST_PASSWORD` | Optional | AnyList shopping-list sync |
+| `ESV_API_KEY` | Optional | Verse of the day from Crossway's ESV API |
+
+Observability: Workers Logs is on (`[observability]`), and request and job metrics go to Analytics Engine. See [docs/observability.md](docs/observability.md).
 
 ## Development and tests
 
