@@ -11,3 +11,4 @@
 | [0007](0007-background-jobs-on-queues.md) | Background work on Cloudflare Queues, with retries and a dead-letter queue |
 | [0008](0008-python-worker-for-feeds.md) | Subscribe feeds rendered by a separate Python Worker, behind a service binding |
 | [0009](0009-csp-report-only-first.md) | Roll out the Content-Security-Policy in report-only mode first |
+| [0010](0010-never-delete-family-data.md) | Never delete a family's data |
