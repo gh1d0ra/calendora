@@ -3993,7 +3993,7 @@
     const pill = document.createElement('a');
     pill.className = 'cloud-pill demo-pill';
     pill.id = 'demoPill';
-    pill.href = 'https://calendora.igorrash.workers.dev/';
+    pill.href = 'https://getcalendora.com/';
     pill.title = 'A made-up family. Changes stay in this tab and reset when you reload.';
     pill.innerHTML = 'Demo family · <b>Start yours</b>';
     $('#cloudPill').after(pill);

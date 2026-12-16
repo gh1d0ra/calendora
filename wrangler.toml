@@ -3,6 +3,13 @@ main = "src/worker.js"
 compatibility_date = "2025-06-01"
 # Keep variables and secrets added in the Cloudflare dashboard (e.g. ANYLIST_EMAIL) when deploying
 keep_vars = true
+# The app's own domain. The getcalendora.com zone must be in this Cloudflare account; deploy creates the DNS record
+# and certificate. calendora.igorrash.workers.dev keeps working too.
+routes = [
+  { pattern = "getcalendora.com", custom_domain = true },
+  { pattern = "www.getcalendora.com", custom_domain = true },
+]
+workers_dev = true
 
 [assets]
 directory = "./"

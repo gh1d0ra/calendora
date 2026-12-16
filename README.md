@@ -8,7 +8,7 @@
 
 A touch-friendly family wall calendar that runs in any web browser. Put it full-screen on a tablet, a spare monitor or a TV and it becomes the family's shared hub.
 
-**▶ Try it:** [open the demo family](https://calendora.igorrash.workers.dev/?demo). It's made up, needs no sign-in, and nothing you change is saved. The [GitHub Pages copy](https://gh1d0ra.github.io/calendora/) shows the same demo.
+**▶ Try it:** [open the demo family](https://getcalendora.com/?demo). It's made up, needs no sign-in, and nothing you change is saved. The [GitHub Pages copy](https://gh1d0ra.github.io/calendora/) shows the same demo.
 
 | Week (wall tablet) | Chores |
 |---|---|
@@ -85,7 +85,7 @@ Keyboard shortcuts: `←` and `→` move through dates, `t` jumps to today, `d`,
 
 ## Deployment
 
-The live app is at **<https://calendora.igorrash.workers.dev>**.
+The live app is at **<https://getcalendora.com>** (the Worker also still answers at <https://calendora.igorrash.workers.dev>). The `getcalendora.com` zone is in the Cloudflare account, and `routes` in `wrangler.toml` attaches it as a custom domain. Its origin is listed under Authorized JavaScript origins for the Google sign-in client.
 
 - **Continuous deployment:** Cloudflare Workers Builds is connected to this repository and runs `wrangler deploy` on every push to `main`. GitHub Actions (`.github/workflows/ci.yml`) tests every push and pull request: unit and Worker tests, the Python feed Worker, a dry-run bundle that checks no dev files are served, and Terraform `fmt` and `validate`.
 - **Deploy order:** the Python feed Worker (`services/ics-py`) has no public URL and the main Worker binds to it, so deploy it first: `cd services/ics-py && npx wrangler deploy`. Then deploy the main Worker with `npx wrangler deploy`.
