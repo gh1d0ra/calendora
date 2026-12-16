@@ -70,10 +70,15 @@ async function ensureSchema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS accounts (sub TEXT PRIMARY KEY, email TEXT, name TEXT, picture TEXT, family_id TEXT, role TEXT, created_at INTEGER NOT NULL, last_seen INTEGER)'),
     db.prepare('CREATE INDEX IF NOT EXISTS accounts_family ON accounts (family_id)'),
     db.prepare('CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, family_id TEXT NOT NULL, created_by TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, max_uses INTEGER NOT NULL DEFAULT 20)'),
+    // Family data is never deleted. Every board version that gets replaced is kept here, so anything removed in the
+    // app (one event, or everything with "Start fresh") can be recovered. Nothing in the Worker deletes from this table.
+    db.prepare('CREATE TABLE IF NOT EXISTS board_history (family_id TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL, replaced_at INTEGER NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (family_id, version))'),
   ]);
   // photos belong to a family
   const cols = await db.prepare('PRAGMA table_info(images)').all();
   if (!(cols.results || []).some(c => c.name === 'family_id')) await db.prepare(`ALTER TABLE images ADD COLUMN family_id TEXT NOT NULL DEFAULT '${BOARD_ID}'`).run();
+  // a deleted photo is only marked deleted, never removed
+  if (!(cols.results || []).some(c => c.name === 'deleted_at')) await db.prepare('ALTER TABLE images ADD COLUMN deleted_at INTEGER').run();
   // The board that existed before families becomes family #1, keeping its passcode and signed-in devices.
   if (!(await db.prepare('SELECT 1 FROM families WHERE id = ?').bind(BOARD_ID).first())) {
     const hadBoard = await db.prepare('SELECT 1 FROM board WHERE id = ?').bind(BOARD_ID).first();
@@ -540,8 +545,7 @@ async function anylistSyncOnce(db, fid, creds, board, version, cfg) {
   }
 
   if (changed) {
-    const res = await db.prepare('UPDATE board SET data = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?')
-      .bind(JSON.stringify(board), Date.now(), fid, version).run();
+    const res = await replaceBoard(db, fid, JSON.stringify(board), version, Date.now(), 'anylist');
     if (!res.meta || res.meta.changes !== 1) throw new ALError('board changed', 'retry');
     version += 1;
   }
@@ -552,6 +556,20 @@ async function anylistSyncOnce(db, fid, creds, board, version, cfg) {
   const validA = new Set(al.items.map(a => a.id));
   await setConfig(db, famKey(fid, 'anylist_map'), JSON.stringify({ cl: cl.id, al: al.id, links, ignored: [...ignored].filter(id => validA.has(id)) }));
   return { ok: true, at: Date.now(), listName: al.name, calendoraList: cl.name, pushed: ops.length, pulled, items: links.length, boardVersion: changed ? version : 0 };
+}
+
+// ------------------------------------------------------------------ board writes
+// Replace a family's board only if it is still at baseVersion, keeping the version it replaces in board_history.
+// Both statements run in one transaction, so a board is never overwritten without its old copy being kept.
+const BOARD_REASONS = ['save', 'start-fresh', 'demo', 'anylist'];
+async function replaceBoard(db, fid, data, baseVersion, now, reason = 'save') {
+  const why = BOARD_REASONS.includes(reason) ? reason : 'save';
+  const [, res] = await db.batch([
+    db.prepare('INSERT OR IGNORE INTO board_history (family_id, version, data, updated_at, replaced_at, reason) SELECT id, version, data, updated_at, ?, ? FROM board WHERE id = ? AND version = ?')
+      .bind(now, why, fid, baseVersion),
+    db.prepare('UPDATE board SET data = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(data, now, fid, baseVersion),
+  ]);
+  return res;
 }
 
 // ------------------------------------------------------------------ API
@@ -890,7 +908,7 @@ async function handleApi(request, env, url, ctx) {
     if (body.baseVersion === 0) {
       res = await db.prepare('INSERT OR IGNORE INTO board (id, data, version, updated_at) VALUES (?, ?, 1, ?)').bind(fid, data, now).run();
     } else {
-      res = await db.prepare('UPDATE board SET data = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').bind(data, now, fid, body.baseVersion).run();
+      res = await replaceBoard(db, fid, data, body.baseVersion, now, body.reason);
     }
     if (res.meta && res.meta.changes === 1) {
       const al = body.data.settings && body.data.settings.anylist;
@@ -940,7 +958,7 @@ async function handleApi(request, env, url, ctx) {
     const buf = await request.arrayBuffer();
     if (!buf.byteLength) return json({ error: 'Empty photo' }, 400);
     if (buf.byteLength > MAX_IMAGE_BYTES) return json({ error: 'That photo is too large' }, 413);
-    const n = await db.prepare('SELECT COUNT(*) AS n FROM images WHERE family_id = ?').bind(fid).first();
+    const n = await db.prepare('SELECT COUNT(*) AS n FROM images WHERE family_id = ? AND deleted_at IS NULL').bind(fid).first();
     if (n && n.n >= MAX_IMAGES_PER_FAMILY) return json({ error: 'Your family has reached the photo limit — delete some recipe photos first' }, 413);
     const id = b64u(crypto.getRandomValues(new Uint8Array(12)));
     await db.prepare('INSERT INTO images (id, type, data, created_at, family_id) VALUES (?, ?, ?, ?, ?)').bind(id, type, buf, Date.now(), fid).run();
@@ -949,13 +967,13 @@ async function handleApi(request, env, url, ctx) {
 
   const imgMatch = path.match(/^\/api\/images\/([A-Za-z0-9_-]{8,40})$/);
   if (imgMatch && method === 'GET') {
-    const row = await db.prepare('SELECT type, data FROM images WHERE id = ? AND family_id = ?').bind(imgMatch[1], fid).first();
+    const row = await db.prepare('SELECT type, data FROM images WHERE id = ? AND family_id = ? AND deleted_at IS NULL').bind(imgMatch[1], fid).first();
     if (!row) return json({ error: 'Photo not found' }, 404);
     const data = row.data instanceof ArrayBuffer ? row.data : new Uint8Array(row.data);
     return new Response(data, { headers: { 'Content-Type': row.type, 'Cache-Control': 'private, max-age=31536000, immutable' } });
   }
   if (imgMatch && method === 'DELETE') {
-    await db.prepare('DELETE FROM images WHERE id = ? AND family_id = ?').bind(imgMatch[1], fid).run();
+    await db.prepare('UPDATE images SET deleted_at = ? WHERE id = ? AND family_id = ? AND deleted_at IS NULL').bind(Date.now(), imgMatch[1], fid).run();
     return json({ ok: true });
   }
 

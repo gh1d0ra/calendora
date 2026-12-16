@@ -153,6 +153,20 @@
     };
   }
 
+  // Data is never thrown away. Before "Start fresh" or "Load the demo family" replaces everything, the old data is
+  // kept: on the server in the family's board history (the save is tagged with the reason), and in browser-only mode
+  // in a local list of copies. If the browser can't store the copy, nothing is replaced.
+  const TRASH_KEY = 'calendora.trash';
+  function keepCopy(reason) {
+    if (cloud.mode === 'server') { cloud.reason = reason; return true; }
+    try {
+      const trash = JSON.parse(localStorage.getItem(TRASH_KEY) || '[]');
+      trash.push({ at: Date.now(), reason, data: state });
+      localStorage.setItem(TRASH_KEY, JSON.stringify(trash));
+      return true;
+    } catch (e) { toast('Nothing was changed — this browser has no room to keep a copy of your data'); return false; }
+  }
+
   let saveTimer;
   function save(opts = {}) {
     clearTimeout(saveTimer);
@@ -3156,13 +3170,15 @@
     'reset-demo'() {
       const scope = cloud.mode === 'server' ? 'This replaces the family board on every signed-in device (photos are kept).' : 'This replaces everything saved in this browser (photos are kept).';
       choice('Load the demo family?', scope, [{ label: 'Continue', cls: 'danger', fn: () => confirmTyped('Replace everything with the demo family?', 'demo family', () => {
+        if (!keepCopy('demo')) return;
         const keep = state.settings.google, ge = state.gEvents; state = seed(defaults()); state.settings.google = keep; state.gEvents = ge; gRemap(); state.ui.view = 'calendar'; save(); render(); toast('Demo family loaded');
       }) }]);
     },
     'clear-all'() {
-      const scope = cloud.mode === 'server' ? 'This deletes all family members, events, chores, lists, meals and recipes for everyone — on every signed-in device.' : 'This deletes all family members, events, chores, lists, meals and recipes saved in this browser.';
+      const scope = cloud.mode === 'server' ? 'This clears all family members, events, chores, lists, meals and recipes for everyone, on every signed-in device. A copy is kept, so it can be brought back.' : 'This clears all family members, events, chores, lists, meals and recipes saved in this browser. A copy is kept in this browser, so it can be brought back.';
       choice('Start fresh?', scope, [{ label: 'Continue', cls: 'danger', fn: () => confirmTyped('Delete everything?', 'everything', () => {
-        const keep = state.settings.google, ge = state.gEvents; state = defaults(); state.settings.google = keep; state.gEvents = ge; Object.values(keep.calendars).forEach(c => { c.memberId = ''; }); gRemap(); save(); render(); toast('Everything was deleted'); memberModal();
+        if (!keepCopy('start-fresh')) return;
+        const keep = state.settings.google, ge = state.gEvents; state = defaults(); state.settings.google = keep; state.gEvents = ge; Object.values(keep.calendars).forEach(c => { c.memberId = ''; }); gRemap(); save(); render(); toast('Everything was cleared — a copy is kept in case you want it back'); memberModal();
       }) }]);
     },
   };
@@ -3328,7 +3344,7 @@
   // Anywhere else (GitHub Pages, a local file) it runs in local-only mode.
   const CLOUD_KEY = 'calendora.cloud';
   const SHARED_KEYS = ['members', 'events', 'chores', 'choreDone', 'lists', 'meals', 'rewards', 'redemptions', 'icalFeeds', 'recipes', 'babies', 'babyLog', 'workouts', 'supplements', 'suppTaken', 'illnesses', 'healthLog'];
-  const cloud = { mode: 'unknown', configured: false, signedIn: false, version: 0, lastStr: '', pushing: false, again: false, offline: false, lastSync: 0, timer: null, family: null, account: null, device: false, googleClientId: '', needsFamily: false };
+  const cloud = { mode: 'unknown', reason: '', configured: false, signedIn: false, version: 0, lastStr: '', pushing: false, again: false, offline: false, lastSync: 0, timer: null, family: null, account: null, device: false, googleClientId: '', needsFamily: false };
   const FID_KEY = 'calendora.fid';
   cloud.familyId = localStorage.getItem(FID_KEY) || '';
   // An invite link (?invite=CODE) is remembered until this device signs in, then used once
@@ -3439,7 +3455,9 @@
     if (!force && str === cloud.lastStr) return;
     cloud.pushing = true;
     try {
-      const r = await api('/api/board', { method: 'PUT', body: JSON.stringify({ data: JSON.parse(str), baseVersion: cloud.version, familyId: cloud.familyId }) });
+      const reason = cloud.reason || 'save';
+      const r = await api('/api/board', { method: 'PUT', body: JSON.stringify({ data: JSON.parse(str), baseVersion: cloud.version, familyId: cloud.familyId, reason }) });
+      if (r.ok && cloud.reason === reason) cloud.reason = '';
       if (r.status === 409 && r.data && r.data.wrongFamily) { location.reload(); return; }
       if (r.ok) {
         cloud.version = r.data.version; cloud.lastStr = str; cloud.offline = false; cloud.lastSync = Date.now();
