@@ -55,6 +55,15 @@
     'radial-gradient(120% 80% at 50% 0%, #C3E8FF 0%, transparent 55%), radial-gradient(90% 70% at 20% 100%, #6A82FB 0%, transparent 60%), linear-gradient(180deg, #1A2A6C, #2D3A8C)',
     'radial-gradient(100% 90% at 90% 90%, #FFE29F 0%, transparent 55%), radial-gradient(90% 70% at 10% 10%, #7FD1AE 0%, transparent 60%), linear-gradient(120deg, #234E3A, #4F7A3A)',
   ];
+  // Christmas season: a festive look for the app and the idle screen until New Year's Day 2027 (local time).
+  const XMAS = Date.now() < new Date(2027, 0, 1).getTime();
+  const XMAS_SCENES = [
+    'radial-gradient(90% 70% at 50% 0%, #2E6B4A 0%, transparent 60%), radial-gradient(80% 60% at 15% 100%, #8E1B24 0%, transparent 60%), linear-gradient(180deg, #0B2A1E, #14402C)',
+    'radial-gradient(100% 80% at 80% 15%, #C8202E 0%, transparent 55%), radial-gradient(90% 80% at 10% 90%, #1F5E3A 0%, transparent 60%), linear-gradient(160deg, #3D0B12, #6E1520)',
+    'radial-gradient(120% 80% at 50% 0%, #2A4A7A 0%, transparent 55%), radial-gradient(70% 50% at 85% 85%, #F2C14E 0%, transparent 55%), linear-gradient(180deg, #0A1430, #16264E)',
+    'radial-gradient(100% 90% at 20% 20%, #F2C14E 0%, transparent 45%), radial-gradient(90% 70% at 90% 90%, #B3192A 0%, transparent 60%), linear-gradient(120deg, #13351F, #245C35)',
+  ];
+  if (XMAS) document.documentElement.classList.add('xmas');
 
   const ICONS = {
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -3916,9 +3925,12 @@
     if (ssOn) return;
     ssOn = true;
     closeModal();
-    ssSlides = SCENES; // the idle screen shows color scenes with the clock and today's events
+    ssSlides = XMAS ? XMAS_SCENES : SCENES; // the idle screen shows color scenes with the clock and today's events
     ssIdx = Math.floor(Math.random() * ssSlides.length);
+    const flakes = XMAS ? Array.from({ length: 60 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;font-size:${(8 + Math.random() * 18).toFixed(0)}px;animation-duration:${(8 + Math.random() * 12).toFixed(1)}s,${(3 + Math.random() * 4).toFixed(1)}s;animation-delay:-${(Math.random() * 20).toFixed(1)}s,0s;opacity:${(0.4 + Math.random() * 0.6).toFixed(2)}">❄</i>`).join('') : '';
+    const lights = XMAS ? Array.from({ length: 28 }, (_, i) => `<b style="--d:${(i % 4) * 0.4}s"></b>`).join('') : '';
     ss.innerHTML = `<div class="ss-slide" id="ssA"></div><div class="ss-slide" id="ssB"></div><div class="ss-shade"></div>
+      ${XMAS ? `<div class="ss-snow" aria-hidden="true">${flakes}</div><div class="ss-lights" aria-hidden="true">${lights}</div><div class="ss-merry">🎄 Merry Christmas 🎄</div>` : ''}
       <div class="ss-news" id="ssNews" hidden></div>
       <div class="ss-left"><div class="ss-verse" id="ssVerse" hidden></div><div class="ss-wx" id="ssWx"></div><div class="ss-events" id="ssEvents"></div>
         <div class="ss-info"><div class="ss-time" id="ssTime"></div><div class="ss-date" id="ssDate"></div></div></div>

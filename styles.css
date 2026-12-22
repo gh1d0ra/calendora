@@ -907,3 +907,58 @@ hr.soft { border: 0; border-top: 1px solid var(--line, #eee6dd); margin: 14px 0;
   .modal .row > .field:has(input[type=date]) { flex-basis: 100%; }
   .modal .field input { min-width: 0; }
 }
+
+/* ------------------------------------------------ Christmas season (html.xmas, set in app.js until Jan 1, 2027) */
+.xmas {
+  --bg: #FBF6EE;
+  --surface-2: #F7F1E6;
+  --line: #EADFCF;
+  --accent: #C8202E;
+  --accent-soft: #FBE3E4;
+}
+.xmas body {
+  background:
+    radial-gradient(circle at 12px 12px, rgba(31, 94, 58, .07) 2px, transparent 2.5px) 0 0 / 48px 48px,
+    radial-gradient(circle at 36px 36px, rgba(200, 32, 46, .06) 2px, transparent 2.5px) 0 0 / 48px 48px,
+    var(--bg);
+}
+.xmas .btn.primary:hover { background: #A81A26; }
+.xmas .sidebar { background: linear-gradient(180deg, #1F5E3A, #14402C); border-right-color: #0F3322; }
+.xmas .nav-btn { color: rgba(255, 255, 255, .72); }
+.xmas .nav-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.xmas .nav-btn.active { background: #fff; color: #C8202E; }
+.xmas .logo { background: linear-gradient(135deg, #E23B48, #A81A26); box-shadow: 0 6px 16px rgba(0, 0, 0, .3); position: relative; }
+.xmas .logo::after { content: '⭐'; position: absolute; top: -10px; right: -8px; font-size: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3)); }
+.xmas .topbar { position: relative; }
+.xmas .topbar::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; pointer-events: none;
+  background:
+    radial-gradient(circle at 10px 9px, #E23B48 4px, transparent 4.5px) 0 0 / 80px 14px,
+    radial-gradient(circle at 30px 9px, #F2C14E 4px, transparent 4.5px) 0 0 / 80px 14px,
+    radial-gradient(circle at 50px 9px, #2FA35B 4px, transparent 4.5px) 0 0 / 80px 14px,
+    radial-gradient(circle at 70px 9px, #3F8FE0 4px, transparent 4.5px) 0 0 / 80px 14px,
+    linear-gradient(#3B4A3F, #3B4A3F) 0 3px / 100% 1.5px no-repeat;
+  animation: xmasTwinkle 1.6s steps(2) infinite;
+}
+.xmas .clock .date::after { content: ' 🎄'; }
+.xmas .fab { background: #C8202E; box-shadow: 0 10px 26px rgba(200, 32, 46, .4); }
+@keyframes xmasTwinkle { 50% { filter: brightness(1.45) saturate(1.2); } }
+@media (max-width: 760px) {
+  .xmas .sidebar { background: linear-gradient(90deg, #1F5E3A, #14402C); border-top-color: #0F3322; }
+}
+
+/* idle screen: snow, a string of lights and a greeting */
+.ss-snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ss-snow i { position: absolute; top: -30px; color: #fff; font-style: normal; text-shadow: 0 0 6px rgba(255, 255, 255, .6); animation-name: snowFall, snowSway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+@keyframes snowFall { to { transform: translateY(calc(100vh + 60px)); } }
+@keyframes snowSway { from { margin-left: -18px; } to { margin-left: 18px; } }
+.ss-lights { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; justify-content: space-around; align-items: flex-start; pointer-events: none; border-top: 2px solid #2B3A2F; }
+.ss-lights b { width: 12px; height: 18px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; margin-top: 4px; background: #E23B48; box-shadow: 0 0 14px 3px currentColor; color: #E23B48; animation: ssBulb 1.6s ease-in-out infinite; animation-delay: var(--d); }
+.ss-lights b:nth-child(4n+2) { background: #F2C14E; color: #F2C14E; }
+.ss-lights b:nth-child(4n+3) { background: #2FA35B; color: #2FA35B; }
+.ss-lights b:nth-child(4n+4) { background: #3F8FE0; color: #3F8FE0; }
+@keyframes ssBulb { 50% { opacity: .35; box-shadow: 0 0 4px 1px currentColor; } }
+.ss-merry { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); font-size: 34px; font-weight: 900; letter-spacing: .02em; white-space: nowrap; text-shadow: 0 2px 18px rgba(0, 0, 0, .45), 0 0 24px rgba(242, 193, 78, .45); pointer-events: none; }
+.xmas .ss-ev.next { background: #C8202E; }
+@media (max-width: 700px) { .ss-merry { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ss-snow, .ss-lights b, .xmas .topbar::before { animation: none; } .ss-snow { display: none; } }
