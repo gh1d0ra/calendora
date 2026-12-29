@@ -1273,7 +1273,13 @@ export default {
       record(env, 'api', url.pathname.replace(/\/+$/, '').replace(/\/[0-9a-f-]{16,}$/i, '/:id'), outcomeOf(res.status), Date.now() - started, res.status);
       return res;
     }
-    return env.ASSETS.fetch(request);
+    const page = await env.ASSETS.fetch(request);
+    if (page.status !== 404) return page;
+    // The assets' own 404 is empty with no Content-Type, which Safari can offer as a download. Open the app instead.
+    if (request.method === 'GET' && (request.headers.get('Accept') || '').includes('text/html')) {
+      return new Response(null, { status: 302, headers: { Location: `/${url.search}`, 'Cache-Control': 'no-store' } });
+    }
+    return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' } });
   },
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
